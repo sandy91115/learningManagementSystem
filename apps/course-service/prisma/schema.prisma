@@ -1,0 +1,295 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("COURSE_DATABASE_URL")
+}
+
+model Category {
+  id        Int      @id @default(autoincrement())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  primaryCourses Course[]         @relation("PrimaryCategory")
+  courses        CourseCategory[]
+
+  @@map("categories")
+}
+
+model Tag {
+  id        Int      @id @default(autoincrement())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  courses CourseTag[]
+
+  @@map("tags")
+}
+
+model Course {
+  id                      Int       @id @default(autoincrement())
+  instructorId            Int       @map("instructor_id") // Ref: auth-service users.id
+  categoryId              Int?      @map("category_id")
+  coverMediaId            Int?      @map("cover_media_id")
+  title                   String
+  slug                    String    @unique
+  summary                 String    @db.Text
+  description             String?   @db.Text
+  level                   String    @default("beginner")
+  language                String    @default("English")
+  status                  String    @default("draft")
+  price                   Int       @default(0)
+  salePrice               Int?      @map("sale_price")
+  saleStartsAt            DateTime? @map("sale_starts_at")
+  saleEndsAt              DateTime? @map("sale_ends_at")
+  featured                Boolean   @default(false)
+  certificateEnabled      Boolean   @default(true) @map("certificate_enabled")
+  sequential              Boolean   @default(false)
+  accessDays              Int?      @map("access_days")
+  capacity                Int?
+  durationValue           Int       @default(0) @map("duration_value") @db.SmallInt
+  durationUnit            String    @default("week") @map("duration_unit") @db.VarChar(12)
+  blockContentAfterExpiry Boolean   @default(false) @map("block_content_after_expiry")
+  blockAfterCompletion    Boolean   @default(true) @map("block_after_completion")
+  allowRepurchase         Boolean   @default(false) @map("allow_repurchase")
+  repurchaseAction        String    @default("reset") @map("repurchase_action") @db.VarChar(12)
+  retakeLimit             Int       @default(0) @map("retake_limit")
+  allowFinishButton       Boolean   @default(true) @map("allow_finish_button")
+  featuredReview          String?   @map("featured_review") @db.Text
+  externalLink            String?   @map("external_link") @db.VarChar(2000)
+  offlineCourse           Boolean   @default(false) @map("offline_course")
+  requireEnrollment       Boolean   @default(true) @map("require_enrollment")
+  requirements            String?   @db.Text
+  targetAudience          String?   @map("target_audience") @db.Text
+  keyFeatures             String?   @map("key_features") @db.Text
+  faqs                    Json?
+  assessmentMethod        String    @default("all_requirements") @map("assessment_method") @db.VarChar(32)
+  passingGrade            Int       @default(70) @map("passing_grade") @db.SmallInt
+  allowComments           Boolean   @default(true) @map("allow_comments")
+  createdAt               DateTime  @default(now()) @map("created_at")
+  updatedAt               DateTime  @updatedAt @map("updated_at")
+  deletedAt               DateTime? @map("deleted_at")
+
+  primaryCategory Category?            @relation("PrimaryCategory", fields: [categoryId], references: [id], onDelete: SetNull)
+  coverMedia      MediaAsset?          @relation("CourseCoverMedia", fields: [coverMediaId], references: [id], onDelete: SetNull)
+  categories      CourseCategory[]
+  tags            CourseTag[]
+  coInstructors   CourseInstructor[]
+  prerequisites   CoursePrerequisite[] @relation("CoursePrerequisites")
+  requiredBy      CoursePrerequisite[] @relation("PrerequisiteFor")
+  sections        Section[]
+  quizzes         Quiz[]
+  mediaAssets     MediaAsset[]         @relation("CourseMediaAssets")
+
+  @@index([instructorId])
+  @@index([status, createdAt])
+  @@map("courses")
+}
+
+model CourseCategory {
+  courseId   Int @map("course_id")
+  categoryId Int @map("category_id")
+
+  course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, categoryId])
+  @@map("course_category")
+}
+
+model CourseTag {
+  courseId Int @map("course_id")
+  tagId    Int @map("tag_id")
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, tagId])
+  @@map("course_tag")
+}
+
+model CourseInstructor {
+  courseId Int @map("course_id")
+  userId   Int @map("user_id") // Ref: auth-service users.id
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, userId])
+  @@index([userId])
+  @@map("course_instructor")
+}
+
+model CoursePrerequisite {
+  courseId       Int @map("course_id")
+  prerequisiteId Int @map("prerequisite_id")
+
+  course       Course @relation("CoursePrerequisites", fields: [courseId], references: [id], onDelete: Cascade)
+  prerequisite Course @relation("PrerequisiteFor", fields: [prerequisiteId], references: [id], onDelete: Restrict)
+
+  @@id([courseId, prerequisiteId])
+  @@map("course_prerequisites")
+}
+
+model Section {
+  id        Int      @id @default(autoincrement())
+  courseId  Int      @map("course_id")
+  title     String
+  position  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  course  Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons Lesson[]
+
+  @@index([courseId, position])
+  @@map("sections")
+}
+
+model Lesson {
+  id              Int       @id @default(autoincrement())
+  sectionId       Int?      @map("section_id") // Nullable for standalone lesson library
+  authorId        Int?      @map("author_id") // Ref: auth-service users.id
+  title           String
+  content         String?   @db.Text
+  videoUrl        String?   @map("video_url") @db.VarChar(2000)
+  durationMinutes Int       @default(10) @map("duration_minutes")
+  position        Int       @default(0)
+  dripDays        Int       @default(0) @map("drip_days")
+  availableAt     DateTime? @map("available_at")
+  isPreview       Boolean   @default(false) @map("is_preview")
+  status          String    @default("published")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  section     Section?     @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  mediaAssets MediaAsset[]
+
+  @@index([sectionId, position])
+  @@index([sectionId, status])
+  @@index([authorId])
+  @@map("lessons")
+}
+
+model Question {
+  id             Int      @id @default(autoincrement())
+  authorId       Int      @map("author_id") // Ref: auth-service users.id
+  prompt         String   @db.Text
+  type           String   @default("single") // single | multi | true_false | fill_blanks | essay
+  options        Json
+  correctAnswers Json     @map("correct_answers")
+  explanation    String?  @db.Text
+  hint           String?  @db.Text
+  points         Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  quizzes QuestionQuiz[]
+
+  @@index([authorId])
+  @@map("questions")
+}
+
+model Quiz {
+  id                 Int      @id @default(autoincrement())
+  courseId           Int?     @map("course_id") // Nullable for standalone quiz library
+  authorId           Int?     @map("author_id") // Ref: auth-service users.id
+  title              String
+  description        String?  @db.Text
+  status             String   @default("published") @db.VarChar(16)
+  durationMinutes    Int      @default(15) @map("duration_minutes")
+  passPercent        Int      @default(70) @map("pass_percent")
+  maxAttempts        Int      @default(3) @map("max_attempts")
+  retakeLimit        Int      @default(2) @map("retake_limit") @db.SmallInt
+  shuffle            Boolean  @default(true)
+  instantCheck       Boolean  @default(false) @map("instant_check")
+  negativeMarking    Boolean  @default(false) @map("negative_marking")
+  minusForSkip       Boolean  @default(false) @map("minus_for_skip")
+  partialMarking     Boolean  @default(false) @map("partial_marking")
+  questionPoolCount  Int?     @map("question_pool_count") @db.SmallInt
+  questionsPerPage   Int      @default(1) @map("questions_per_page") @db.SmallInt
+  allowReview        Boolean  @default(true) @map("allow_review")
+  showCorrectAnswers Boolean  @default(true) @map("show_correct_answers")
+  showExplanations   Boolean  @default(true) @map("show_explanations")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  course    Course?        @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  questions QuestionQuiz[]
+
+  @@index([courseId])
+  @@index([authorId])
+  @@map("quizzes")
+}
+
+model QuestionQuiz {
+  quizId     Int @map("quiz_id")
+  questionId Int @map("question_id")
+
+  quiz     Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@id([quizId, questionId])
+  @@map("question_quiz")
+}
+
+model MediaAsset {
+  id           Int      @id @default(autoincrement())
+  courseId     Int?     @map("course_id") // Nullable for standalone lesson materials
+  lessonId     Int?     @map("lesson_id")
+  uploadedBy   Int      @map("uploaded_by") // Ref: auth-service users.id
+  title        String
+  kind         String   @db.VarChar(20)
+  path         String
+  originalName String   @map("original_name")
+  mime         String   @db.VarChar(100)
+  size         BigInt
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  course   Course?  @relation("CourseMediaAssets", fields: [courseId], references: [id], onDelete: SetNull)
+  lesson   Lesson?  @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  coverFor Course[] @relation("CourseCoverMedia")
+
+  @@index([courseId])
+  @@index([lessonId])
+  @@index([uploadedBy])
+  @@map("media_assets")
+}
+
+model ContentCollection {
+  id          Int      @id @default(autoincrement())
+  authorId    Int      @map("author_id") // Ref: auth-service users.id
+  name        String   @db.VarChar(140)
+  slug        String   @unique @db.VarChar(160)
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  items ContentCollectionItem[]
+
+  @@index([authorId])
+  @@map("content_collections")
+}
+
+model ContentCollectionItem {
+  id           Int      @id @default(autoincrement())
+  collectionId Int      @map("collection_id")
+  itemType     String   @map("item_type") @db.VarChar(20) // lesson | quiz | question
+  itemId       Int      @map("item_id")
+  position     Int      @default(0)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  collection ContentCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+
+  @@unique([collectionId, itemType, itemId], map: "collection_item_unique")
+  @@index([itemType, itemId])
+  @@map("content_collection_items")
+}

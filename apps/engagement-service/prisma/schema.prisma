@@ -1,0 +1,122 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("ENGAGEMENT_DATABASE_URL")
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    Int       @map("user_id") // Ref: auth-service users.id
+  type      String
+  data      Json
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model EmailTemplate {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique @db.VarChar(80)
+  name      String   @db.VarChar(140)
+  subject   String   @db.VarChar(240)
+  body      String   @db.Text
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("email_templates")
+}
+
+model ReminderLog {
+  id           Int      @id @default(autoincrement())
+  reminderType String   @map("reminder_type") @db.VarChar(40)
+  subjectId    Int      @map("subject_id")
+  userId       Int      @map("user_id") // Ref: auth-service users.id
+  sentAt       DateTime @map("sent_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@unique([reminderType, subjectId, userId], map: "reminder_log_unique")
+  @@map("reminder_logs")
+}
+
+model WebhookEndpoint {
+  id        Int      @id @default(autoincrement())
+  createdBy Int?     @map("created_by") // Ref: auth-service users.id
+  name      String   @db.VarChar(140)
+  url       String   @db.VarChar(2000)
+  secret    String   @db.VarChar(120)
+  events    Json
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  deliveries WebhookDelivery[]
+
+  @@map("webhook_endpoints")
+}
+
+model WebhookDelivery {
+  id                Int       @id @default(autoincrement())
+  webhookEndpointId Int       @map("webhook_endpoint_id")
+  event             String    @db.VarChar(80)
+  payload           Json
+  statusCode        Int?      @map("status_code") @db.SmallInt
+  responseBody      String?   @map("response_body") @db.Text
+  deliveredAt       DateTime? @map("delivered_at")
+  failedAt          DateTime? @map("failed_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  endpoint WebhookEndpoint @relation(fields: [webhookEndpointId], references: [id], onDelete: Cascade)
+
+  @@index([event])
+  @@index([webhookEndpointId])
+  @@map("webhook_deliveries")
+}
+
+model LmsSetting {
+  id                          Int      @id @default(autoincrement())
+  name                        String   @default("Lokshala")
+  tagline                     String   @default("A little progress. A world of possibilities.")
+  supportEmail                String   @default("support@example.com") @map("support_email")
+  paymentInstructions         String?  @map("payment_instructions") @db.Text
+  registrationOpen            Boolean  @default(true) @map("registration_open")
+  emailNotifications          Boolean  @default(true) @map("email_notifications")
+  requireEmailVerification    Boolean  @default(false) @map("require_email_verification")
+  manualPayments              Boolean  @default(true) @map("manual_payments")
+  razorpayEnabled             Boolean  @default(false) @map("razorpay_enabled")
+  coursesPerPage              Int      @default(9) @map("courses_per_page")
+  uploadMaxMb                 Int      @default(100) @map("upload_max_mb")
+  timezone                    String   @default("Asia/Kolkata")
+  certificateSignatory        String?  @map("certificate_signatory")
+  certificateSignaturePath    String?  @map("certificate_signature_path")
+  gstEnabled                  Boolean  @default(false) @map("gst_enabled")
+  gstRatePercent              Int      @default(18) @map("gst_rate_percent") @db.SmallInt
+  gstNumber                   String?  @map("gst_number") @db.VarChar(40)
+  businessName                String?  @map("business_name") @db.VarChar(180)
+  businessAddress             String?  @map("business_address") @db.Text
+  maxActiveSessions           Int      @default(0) @map("max_active_sessions") @db.SmallInt
+  googleLoginEnabled          Boolean  @default(false) @map("google_login_enabled")
+  metaLoginEnabled            Boolean  @default(false) @map("meta_login_enabled")
+  gradingScale                Json?    @map("grading_scale")
+  gradebookWeights            Json?    @map("gradebook_weights")
+  instructorCommissionPercent Int      @default(70) @map("instructor_commission_percent") @db.SmallInt
+  minPayoutAmount             Int      @default(50000) @map("min_payout_amount")
+  aiProvider                  String   @default("heuristic") @map("ai_provider") @db.VarChar(24)
+  aiModel                     String?  @map("ai_model") @db.VarChar(80)
+  darkModeDefault             String   @default("light") @map("dark_mode_default") @db.VarChar(16)
+  integrationConfig           Json?    @map("integration_config")
+  integrationSecrets          String?  @map("integration_secrets") @db.Text
+  createdAt                   DateTime @default(now()) @map("created_at")
+  updatedAt                   DateTime @updatedAt @map("updated_at")
+
+  @@map("lms_settings")
+}

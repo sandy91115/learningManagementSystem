@@ -1,0 +1,180 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: lokshala-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: postgres
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - lokshala_pgdata:/var/lib/postgresql/data
+      - ./scripts/init-databases.sql:/docker-entrypoint-initdb.d/01-init-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: lokshala-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - lokshala_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: lokshala-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-guest}
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_MGMT_PORT:-15672}:15672"
+    volumes:
+      - lokshala_rmqdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Start full containerized microservices stack via:
+  #   docker compose --profile services up --build
+  auth-service:
+    profiles: ["services"]
+    build:
+      context: .
+      dockerfile: apps/auth-service/Dockerfile
+    env_file: [.env]
+    environment:
+      AUTH_DATABASE_URL: postgresql://postgres:postgres@postgres:5432/lms_auth?schema=public
+      REDIS_URL: redis://redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      AUTH_GRPC_BIND: 0.0.0.0:50051
+    ports:
+      - "50051:50051"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  course-service:
+    profiles: ["services"]
+    build:
+      context: .
+      dockerfile: apps/course-service/Dockerfile
+    env_file: [.env]
+    environment:
+      COURSE_DATABASE_URL: postgresql://postgres:postgres@postgres:5432/lms_course?schema=public
+      REDIS_URL: redis://redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      COURSE_GRPC_BIND: 0.0.0.0:50052
+    ports:
+      - "50052:50052"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  learning-service:
+    profiles: ["services"]
+    build:
+      context: .
+      dockerfile: apps/learning-service/Dockerfile
+    env_file: [.env]
+    environment:
+      LEARNING_DATABASE_URL: postgresql://postgres:postgres@postgres:5432/lms_learning?schema=public
+      REDIS_URL: redis://redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      LEARNING_GRPC_BIND: 0.0.0.0:50053
+      AUTH_GRPC_URL: auth-service:50051
+      COURSE_GRPC_URL: course-service:50052
+    ports:
+      - "50053:50053"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  commerce-service:
+    profiles: ["services"]
+    build:
+      context: .
+      dockerfile: apps/commerce-service/Dockerfile
+    env_file: [.env]
+    environment:
+      COMMERCE_DATABASE_URL: postgresql://postgres:postgres@postgres:5432/lms_commerce?schema=public
+      REDIS_URL: redis://redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      COMMERCE_GRPC_BIND: 0.0.0.0:50054
+      AUTH_GRPC_URL: auth-service:50051
+      COURSE_GRPC_URL: course-service:50052
+      LEARNING_GRPC_URL: learning-service:50053
+    ports:
+      - "50054:50054"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  engagement-service:
+    profiles: ["services"]
+    build:
+      context: .
+      dockerfile: apps/engagement-service/Dockerfile
+    env_file: [.env]
+    environment:
+      ENGAGEMENT_DATABASE_URL: postgresql://postgres:postgres@postgres:5432/lms_engagement?schema=public
+      REDIS_URL: redis://redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      ENGAGEMENT_GRPC_BIND: 0.0.0.0:50055
+      AUTH_GRPC_URL: auth-service:50051
+      COURSE_GRPC_URL: course-service:50052
+      LEARNING_GRPC_URL: learning-service:50053
+      COMMERCE_GRPC_URL: commerce-service:50054
+    ports:
+      - "50055:50055"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  api-gateway:
+    profiles: ["services"]
+    build:
+      context: .
+      dockerfile: apps/api-gateway/Dockerfile
+    env_file: [.env]
+    environment:
+      REDIS_URL: redis://redis:6379
+      AUTH_GRPC_URL: auth-service:50051
+      COURSE_GRPC_URL: course-service:50052
+      LEARNING_GRPC_URL: learning-service:50053
+      COMMERCE_GRPC_URL: commerce-service:50054
+      ENGAGEMENT_GRPC_URL: engagement-service:50055
+    ports:
+      - "3000:3000"
+    depends_on:
+      - auth-service
+      - course-service
+      - learning-service
+      - commerce-service
+      - engagement-service
+
+volumes:
+  lokshala_pgdata:
+  lokshala_redisdata:
+  lokshala_rmqdata:

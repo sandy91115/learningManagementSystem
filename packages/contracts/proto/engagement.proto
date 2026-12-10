@@ -1,0 +1,129 @@
+syntax = "proto3";
+
+package lms.engagement.v1;
+
+service EngagementService {
+  rpc Health (HealthRequest) returns (HealthResponse);
+
+  // Public site branding & runtime display settings
+  rpc GetPublicBranding (EmptyRequest) returns (JsonPayload);
+
+  // Learner & studio in-app notifications
+  rpc ListNotifications (NotificationListRequest) returns (JsonPayload);
+  rpc GetUnreadCount (ActorRequest) returns (JsonPayload);
+  rpc MarkNotificationRead (ScopedStringIdRequest) returns (MessageResponse);
+  rpc MarkAllNotificationsRead (ActorRequest) returns (MessageResponse);
+  rpc DeleteNotification (ScopedStringIdRequest) returns (MessageResponse);
+
+  // Admin email templates & scheduled reminders
+  rpc ListEmailTemplates (EmptyRequest) returns (JsonPayload);
+  rpc UpdateEmailTemplate (ScopedKeyPayloadRequest) returns (JsonPayload);
+  rpc ResetEmailTemplate (ScopedKeyRequest) returns (MessageResponse);
+  rpc ListReminderLogs (LimitRequest) returns (JsonPayload);
+  rpc RunRemindersNow (ActorRequest) returns (JsonPayload);
+
+  // Admin outbound HMAC webhooks & deliveries
+  rpc ListWebhooks (EmptyRequest) returns (JsonPayload);
+  rpc CreateWebhook (ScopedPayloadRequest) returns (JsonPayload);
+  rpc UpdateWebhook (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc RotateWebhookSecret (ScopedIdRequest) returns (JsonPayload);
+  rpc DeleteWebhook (ScopedIdRequest) returns (MessageResponse);
+  rpc TestWebhook (ScopedIdRequest) returns (JsonPayload);
+  rpc ListWebhookDeliveries (DeliveryQueryRequest) returns (JsonPayload);
+  rpc RetryWebhookDelivery (ScopedIdRequest) returns (JsonPayload);
+
+  // Admin platform settings & live integration setup
+  rpc GetSettings (EmptyRequest) returns (JsonPayload);
+  rpc UpdateSettings (ScopedPayloadRequest) returns (JsonPayload);
+  rpc GetSetupStatus (EmptyRequest) returns (JsonPayload);
+  rpc UpdateSetup (ScopedPayloadRequest) returns (JsonPayload);
+  rpc SendTestEmail (ScopedPayloadRequest) returns (MessageResponse);
+
+  // Statistics & analytics reports
+  rpc GetAnalyticsReport (ReportQueryRequest) returns (JsonPayload);
+}
+
+message EmptyRequest {}
+message HealthRequest {}
+
+message HealthResponse {
+  string service = 1;
+  string status = 2;
+  string database = 3;
+  string redis = 4;
+  string rabbitmq = 5;
+  string timestamp = 6;
+}
+
+message MessageResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message JsonPayload {
+  string json = 1;
+}
+
+message ActorContext {
+  int32 user_id = 1;
+  bool can_manage_all = 2;
+}
+
+message ActorRequest {
+  ActorContext actor = 1;
+}
+
+message LimitRequest {
+  int32 limit = 1;
+}
+
+message NotificationListRequest {
+  ActorContext actor = 1;
+  bool unread_only = 2;
+  int32 limit = 3;
+}
+
+message ScopedIdRequest {
+  ActorContext actor = 1;
+  int32 id = 2;
+}
+
+message ScopedStringIdRequest {
+  ActorContext actor = 1;
+  string id = 2;
+}
+
+message ScopedKeyRequest {
+  ActorContext actor = 1;
+  string key = 2;
+}
+
+message ScopedPayloadRequest {
+  ActorContext actor = 1;
+  string json = 2;
+}
+
+message ScopedIdPayloadRequest {
+  ActorContext actor = 1;
+  int32 id = 2;
+  string json = 3;
+}
+
+message ScopedKeyPayloadRequest {
+  ActorContext actor = 1;
+  string key = 2;
+  string json = 3;
+}
+
+message DeliveryQueryRequest {
+  int32 endpoint_id = 1;
+  int32 limit = 2;
+}
+
+message ReportQueryRequest {
+  ActorContext actor = 1;
+  string range = 2; // 7d | 30d | 90d | 365d | custom
+  string from = 3;
+  string to = 4;
+  int32 course_id = 5;
+}

@@ -1,0 +1,410 @@
+syntax = "proto3";
+
+package lms.auth.v1;
+
+service AuthService {
+  rpc Health (HealthRequest) returns (HealthResponse);
+
+  // Local authentication & token lifecycle
+  rpc Register (RegisterRequest) returns (AuthTokensResponse);
+  rpc Login (LoginRequest) returns (AuthTokensResponse);
+  rpc RefreshTokens (RefreshTokensRequest) returns (AuthTokensResponse);
+  rpc Logout (LogoutRequest) returns (MessageResponse);
+
+  // Social OAuth 2.0 (Google & Meta)
+  rpc GetOAuthProviders (Empty) returns (OAuthProvidersResponse);
+  rpc StartOAuth (StartOAuthRequest) returns (StartOAuthResponse);
+  rpc CompleteOAuth (CompleteOAuthRequest) returns (CompleteOAuthResponse);
+  rpc ExchangeOAuthCode (ExchangeOAuthCodeRequest) returns (AuthTokensResponse);
+
+  // Password reset & email verification
+  rpc RequestPasswordReset (RequestPasswordResetRequest) returns (TokenDispatchResponse);
+  rpc ResetPassword (ResetPasswordRequest) returns (MessageResponse);
+  rpc RequestEmailVerification (UserIdRequest) returns (TokenDispatchResponse);
+  rpc VerifyEmail (VerifyEmailRequest) returns (MessageResponse);
+
+  // Account profile
+  rpc GetProfile (UserIdRequest) returns (UserResponse);
+  rpc UpdateProfile (UpdateProfileRequest) returns (UserResponse);
+  rpc UpdatePassword (UpdatePasswordRequest) returns (MessageResponse);
+
+  // Stateful device session tracking & revocation
+  rpc ValidateSession (ValidateSessionRequest) returns (ValidateSessionResponse);
+  rpc ListMySessions (UserIdRequest) returns (SessionsResponse);
+  rpc RevokeMySession (RevokeMySessionRequest) returns (MessageResponse);
+  rpc RevokeOtherSessions (RevokeOtherSessionsRequest) returns (RevokeCountResponse);
+  rpc ListLoginActivity (ListLoginActivityRequest) returns (PaginatedSessionsResponse);
+  rpc AdminRevokeSession (AdminRevokeSessionRequest) returns (MessageResponse);
+
+  // Dynamic RBAC (roles, permissions, additional roles, direct user overrides)
+  rpc ListPermissionsCatalog (Empty) returns (PermissionsCatalogResponse);
+  rpc ListRoles (Empty) returns (RolesResponse);
+  rpc CreateRole (CreateRoleRequest) returns (RoleResponse);
+  rpc UpdateRole (UpdateRoleRequest) returns (RoleResponse);
+  rpc DeleteRole (RoleIdRequest) returns (MessageResponse);
+  rpc ListUsers (ListUsersRequest) returns (PaginatedUsersResponse);
+  rpc GetUsersByIds (UserIdsRequest) returns (UsersListResponse);
+  rpc GetUserByEmail (EmailLookupRequest) returns (UserLookupResponse);
+  rpc AssignUserRoles (AssignUserRolesRequest) returns (UserResponse);
+  rpc UpdateUserPermissions (UpdateUserPermissionsRequest) returns (UserResponse);
+
+  // Scoped REST API v1 personal access tokens
+  rpc IssueApiToken (IssueApiTokenRequest) returns (IssuedApiTokenResponse);
+  rpc ListApiTokens (UserIdRequest) returns (ApiTokensResponse);
+  rpc RevokeApiToken (RevokeApiTokenRequest) returns (MessageResponse);
+  rpc ValidateApiToken (ValidateApiTokenRequest) returns (ValidateApiTokenResponse);
+}
+
+message Empty {}
+
+message HealthRequest {}
+
+message HealthResponse {
+  string service = 1;
+  string status = 2;
+  string database = 3;
+  string redis = 4;
+  string rabbitmq = 5;
+  string timestamp = 6;
+}
+
+message MessageResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message TokenDispatchResponse {
+  bool success = 1;
+  string message = 2;
+  // Returned only when NODE_ENV != production to aid local testing without SMTP
+  string preview_token = 3;
+}
+
+message UserIdRequest {
+  int32 user_id = 1;
+}
+
+message UserIdsRequest {
+  repeated int32 user_ids = 1;
+}
+
+message UsersListResponse {
+  repeated UserDto users = 1;
+}
+
+message EmailLookupRequest {
+  string email = 1;
+}
+
+message UserLookupResponse {
+  bool found = 1;
+  UserDto user = 2;
+}
+
+message RoleSummary {
+  int32 id = 1;
+  string name = 2;
+  string slug = 3;
+  string description = 4;
+  bool is_system = 5;
+  repeated string permissions = 6;
+  int32 user_count = 7;
+}
+
+message UserDto {
+  int32 id = 1;
+  string name = 2;
+  string email = 3;
+  string role = 4;
+  string role_name = 5;
+  repeated RoleSummary additional_roles = 6;
+  repeated string direct_permissions = 7;
+  repeated string effective_permissions = 8;
+  bool can_access_studio = 9;
+  string email_verified_at = 10;
+  bool google_linked = 11;
+  bool meta_linked = 12;
+  string avatar_url = 13;
+  int32 commission_percent = 14;
+  string payout_details = 15;
+  string created_at = 16;
+  string updated_at = 17;
+}
+
+message UserResponse {
+  UserDto user = 1;
+}
+
+message RegisterRequest {
+  string name = 1;
+  string email = 2;
+  string password = 3;
+  string ip_address = 4;
+  string user_agent = 5;
+}
+
+message LoginRequest {
+  string email = 1;
+  string password = 2;
+  string ip_address = 3;
+  string user_agent = 4;
+}
+
+message RefreshTokensRequest {
+  string refresh_token = 1;
+  string ip_address = 2;
+  string user_agent = 3;
+}
+
+message LogoutRequest {
+  int32 user_id = 1;
+  string session_id = 2;
+}
+
+message AuthTokensResponse {
+  string access_token = 1;
+  string refresh_token = 2;
+  int32 expires_in = 3;
+  string session_id = 4;
+  UserDto user = 5;
+}
+
+message OAuthProviderStatus {
+  string provider = 1;
+  string display_name = 2;
+  bool enabled = 3;
+}
+
+message OAuthProvidersResponse {
+  repeated OAuthProviderStatus providers = 1;
+}
+
+message StartOAuthRequest {
+  string provider = 1;
+  string return_to = 2;
+}
+
+message StartOAuthResponse {
+  string authorization_url = 1;
+  string state = 2;
+}
+
+message CompleteOAuthRequest {
+  string provider = 1;
+  string code = 2;
+  string state = 3;
+  string ip_address = 4;
+  string user_agent = 5;
+}
+
+message CompleteOAuthResponse {
+  string exchange_code = 1;
+  string return_to = 2;
+}
+
+message ExchangeOAuthCodeRequest {
+  string code = 1;
+}
+
+message RequestPasswordResetRequest {
+  string email = 1;
+}
+
+message ResetPasswordRequest {
+  string email = 1;
+  string token = 2;
+  string password = 3;
+}
+
+message VerifyEmailRequest {
+  string token = 1;
+}
+
+message UpdateProfileRequest {
+  int32 user_id = 1;
+  string name = 2;
+  string avatar_url = 3;
+  string payout_details = 4;
+}
+
+message UpdatePasswordRequest {
+  int32 user_id = 1;
+  string current_password = 2;
+  string new_password = 3;
+}
+
+message ValidateSessionRequest {
+  int32 user_id = 1;
+  string session_id = 2;
+  string ip_address = 3;
+}
+
+message ValidateSessionResponse {
+  bool valid = 1;
+  string reason = 2;
+  UserDto user = 3;
+}
+
+message SessionDto {
+  int32 id = 1;
+  int32 user_id = 2;
+  string user_name = 3;
+  string user_email = 4;
+  string session_id = 5;
+  string ip_address = 6;
+  string user_agent = 7;
+  string device_label = 8;
+  string last_active_at = 9;
+  string revoked_at = 10;
+  string created_at = 11;
+}
+
+message SessionsResponse {
+  repeated SessionDto sessions = 1;
+}
+
+message RevokeMySessionRequest {
+  int32 user_id = 1;
+  int32 session_record_id = 2;
+}
+
+message RevokeOtherSessionsRequest {
+  int32 user_id = 1;
+  string current_session_id = 2;
+}
+
+message RevokeCountResponse {
+  bool success = 1;
+  int32 revoked_count = 2;
+}
+
+message ListLoginActivityRequest {
+  int32 page = 1;
+  int32 limit = 2;
+  string search = 3;
+  string status = 4; // all | active | revoked
+}
+
+message PaginatedSessionsResponse {
+  repeated SessionDto items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+
+message AdminRevokeSessionRequest {
+  int32 session_record_id = 1;
+}
+
+message PermissionDto {
+  int32 id = 1;
+  string key = 2;
+  string name = 3;
+  string group = 4;
+  string description = 5;
+}
+
+message PermissionGroupDto {
+  string group = 1;
+  repeated PermissionDto permissions = 2;
+}
+
+message PermissionsCatalogResponse {
+  repeated PermissionGroupDto groups = 1;
+}
+
+message RolesResponse {
+  repeated RoleSummary roles = 1;
+}
+
+message RoleResponse {
+  RoleSummary role = 1;
+}
+
+message RoleIdRequest {
+  int32 role_id = 1;
+}
+
+message CreateRoleRequest {
+  string name = 1;
+  string slug = 2;
+  string description = 3;
+  repeated string permissions = 4;
+}
+
+message UpdateRoleRequest {
+  int32 role_id = 1;
+  string name = 2;
+  string description = 3;
+  repeated string permissions = 4;
+}
+
+message ListUsersRequest {
+  int32 page = 1;
+  int32 limit = 2;
+  string search = 3;
+  string role = 4;
+}
+
+message PaginatedUsersResponse {
+  repeated UserDto items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+
+message AssignUserRolesRequest {
+  int32 user_id = 1;
+  string primary_role_slug = 2;
+  repeated string additional_role_slugs = 3;
+}
+
+message UpdateUserPermissionsRequest {
+  int32 user_id = 1;
+  repeated string permissions = 2;
+}
+
+message ApiTokenDto {
+  int32 id = 1;
+  int32 user_id = 2;
+  string name = 3;
+  repeated string abilities = 4;
+  string last_used_at = 5;
+  string expires_at = 6;
+  string created_at = 7;
+}
+
+message IssueApiTokenRequest {
+  int32 user_id = 1;
+  string name = 2;
+  repeated string abilities = 3;
+  string expires_at = 4;
+}
+
+message IssuedApiTokenResponse {
+  ApiTokenDto token = 1;
+  string plain_text = 2;
+}
+
+message ApiTokensResponse {
+  repeated ApiTokenDto tokens = 1;
+}
+
+message RevokeApiTokenRequest {
+  int32 user_id = 1;
+  int32 token_id = 2;
+  bool allow_any_user = 3;
+}
+
+message ValidateApiTokenRequest {
+  string bearer_token = 1;
+  string required_ability = 2;
+}
+
+message ValidateApiTokenResponse {
+  bool valid = 1;
+  string reason = 2;
+  int32 status_code = 3;
+  ApiTokenDto token = 4;
+  UserDto user = 5;
+}

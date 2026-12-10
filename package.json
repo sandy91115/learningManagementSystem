@@ -1,0 +1,40 @@
+{
+  "name": "lokshala-lms-microservices",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lokshala LMS — True microservices platform built with Angular, TypeScript, NestJS, Prisma ORM, PostgreSQL, Redis, RabbitMQ, gRPC, Google & Meta OAuth.",
+  "packageManager": "pnpm@11.9.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "infra:up": "docker compose up -d postgres redis rabbitmq",
+    "infra:down": "docker compose down",
+    "infra:logs": "docker compose logs -f postgres redis rabbitmq",
+    "prisma:validate": "node scripts/run-prisma.mjs validate",
+    "prisma:generate": "node scripts/run-prisma.mjs generate",
+    "prisma:push": "node scripts/run-prisma.mjs push",
+    "prisma:seed": "pnpm --filter @lokshala/auth-service run prisma:seed",
+    "build:packages": "pnpm --filter @lokshala/contracts --filter @lokshala/common run build",
+    "build:services": "pnpm --filter @lokshala/auth-service --filter @lokshala/course-service --filter @lokshala/learning-service --filter @lokshala/commerce-service --filter @lokshala/engagement-service --filter @lokshala/api-gateway run build",
+    "build:web": "pnpm --filter @lokshala/web run build",
+    "build": "pnpm run build:packages && pnpm run prisma:generate && pnpm run build:services && pnpm run build:web",
+    "dev:auth": "pnpm --filter @lokshala/auth-service run start:dev",
+    "dev:course": "pnpm --filter @lokshala/course-service run start:dev",
+    "dev:learning": "pnpm --filter @lokshala/learning-service run start:dev",
+    "dev:commerce": "pnpm --filter @lokshala/commerce-service run start:dev",
+    "dev:engagement": "pnpm --filter @lokshala/engagement-service run start:dev",
+    "dev:gateway": "pnpm --filter @lokshala/api-gateway run start:dev",
+    "dev:web": "pnpm --filter @lokshala/web run start",
+    "dev:phase1": "concurrently -k -n AUTH,GW,WEB -c cyan,green,magenta \"pnpm run dev:auth\" \"pnpm run dev:gateway\" \"pnpm run dev:web\"",
+    "dev:phase2": "concurrently -k -n AUTH,COURSE,GW,WEB -c cyan,blue,green,magenta \"pnpm run dev:auth\" \"pnpm run dev:course\" \"pnpm run dev:gateway\" \"pnpm run dev:web\"",
+    "dev:phase3": "concurrently -k -n AUTH,COURSE,LEARN,GW,WEB -c cyan,blue,yellow,green,magenta \"pnpm run dev:auth\" \"pnpm run dev:course\" \"pnpm run dev:learning\" \"pnpm run dev:gateway\" \"pnpm run dev:web\"",
+    "dev:phase4": "concurrently -k -n AUTH,COURSE,LEARN,COMM,GW,WEB -c cyan,blue,yellow,red,green,magenta \"pnpm run dev:auth\" \"pnpm run dev:course\" \"pnpm run dev:learning\" \"pnpm run dev:commerce\" \"pnpm run dev:gateway\" \"pnpm run dev:web\"",
+    "dev:all": "concurrently -k -n AUTH,COURSE,LEARN,COMM,ENG,GW,WEB -c cyan,blue,yellow,red,white,green,magenta \"pnpm run dev:auth\" \"pnpm run dev:course\" \"pnpm run dev:learning\" \"pnpm run dev:commerce\" \"pnpm run dev:engagement\" \"pnpm run dev:gateway\" \"pnpm run dev:web\"",
+    "dev:all-backend": "concurrently -k -n AUTH,COURSE,LEARN,COMM,ENG,GW -c cyan,blue,yellow,red,white,green \"pnpm run dev:auth\" \"pnpm run dev:course\" \"pnpm run dev:learning\" \"pnpm run dev:commerce\" \"pnpm run dev:engagement\" \"pnpm run dev:gateway\"",
+    "test": "pnpm -r --if-present run test"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

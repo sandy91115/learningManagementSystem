@@ -1,0 +1,211 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("LEARNING_DATABASE_URL")
+}
+
+model Enrollment {
+  id               Int       @id @default(autoincrement())
+  userId           Int       @map("user_id") // Ref: auth-service users.id
+  courseId         Int       @map("course_id") // Ref: course-service courses.id
+  status           String    @default("active")
+  retakesUsed      Int       @default(0) @map("retakes_used")
+  finishedManually Boolean   @default(false) @map("finished_manually")
+  expiresAt        DateTime? @map("expires_at")
+  completedAt      DateTime? @map("completed_at")
+  certificateCode  String?   @unique @map("certificate_code") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  lessonProgress        LessonProgress[]
+  quizAttempts          QuizAttempt[]
+  assignmentSubmissions AssignmentSubmission[]
+
+  @@unique([userId, courseId])
+  @@index([courseId])
+  @@index([expiresAt])
+  @@map("enrollments")
+}
+
+model LessonProgress {
+  id                   Int       @id @default(autoincrement())
+  enrollmentId         Int       @map("enrollment_id")
+  lessonId             Int       @map("lesson_id") // Ref: course-service lessons.id
+  notes                String?   @db.Text
+  watchedSeconds       Int       @default(0) @map("watched_seconds")
+  videoDurationSeconds Int       @default(0) @map("video_duration_seconds")
+  lastWatchedAt        DateTime? @map("last_watched_at")
+  completedAt          DateTime? @map("completed_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, lessonId])
+  @@index([lessonId])
+  @@map("lesson_progress")
+}
+
+model QuizAttempt {
+  id            Int       @id @default(autoincrement())
+  enrollmentId  Int       @map("enrollment_id")
+  quizId        Int       @map("quiz_id") // Ref: course-service quizzes.id
+  questions     Json
+  answers       Json?
+  score         Int?
+  passed        Boolean   @default(false)
+  gradingStatus String    @default("graded") @map("grading_status") @db.VarChar(20)
+  manualScores  Json?     @map("manual_scores")
+  gradedBy      Int?      @map("graded_by") // Ref: auth-service users.id
+  startedAt     DateTime  @map("started_at")
+  submittedAt   DateTime? @map("submitted_at")
+  gradedAt      DateTime? @map("graded_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@index([enrollmentId, quizId, submittedAt], map: "quiz_attempt_lookup_idx")
+  @@index([gradingStatus])
+  @@map("quiz_attempts")
+}
+
+model Assignment {
+  id              Int       @id @default(autoincrement())
+  courseId        Int       @map("course_id") // Ref: course-service courses.id
+  title           String
+  instructions    String    @db.Text
+  passPercent     Int       @default(60) @map("pass_percent")
+  dueAt           DateTime? @map("due_at")
+  allowFileUpload Boolean   @default(true) @map("allow_file_upload")
+  maxFiles        Int       @default(3) @map("max_files") @db.SmallInt
+  maxFileMb       Int       @default(10) @map("max_file_mb") @db.SmallInt
+  maxAttempts     Int       @default(1) @map("max_attempts") @db.SmallInt
+  referencePath   String?   @map("reference_path")
+  referenceName   String?   @map("reference_name")
+  referenceMime   String?   @map("reference_mime") @db.VarChar(120)
+  referenceSize   BigInt?   @map("reference_size")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  submissions AssignmentSubmission[]
+
+  @@index([courseId])
+  @@map("assignments")
+}
+
+model AssignmentSubmission {
+  id           Int       @id @default(autoincrement())
+  assignmentId Int       @map("assignment_id")
+  enrollmentId Int       @map("enrollment_id")
+  body         String    @db.Text
+  grade        Int?
+  feedback     String?   @db.Text
+  attemptCount Int       @default(1) @map("attempt_count") @db.SmallInt
+  submittedAt  DateTime? @map("submitted_at")
+  gradedAt     DateTime? @map("graded_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  assignment Assignment                 @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  enrollment Enrollment                 @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  files      AssignmentSubmissionFile[]
+
+  @@unique([assignmentId, enrollmentId])
+  @@map("assignment_submissions")
+}
+
+model AssignmentSubmissionFile {
+  id           Int      @id @default(autoincrement())
+  submissionId Int      @map("submission_id")
+  path         String
+  originalName String   @map("original_name")
+  mime         String   @db.VarChar(120)
+  size         BigInt
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  submission AssignmentSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([submissionId])
+  @@map("assignment_submission_files")
+}
+
+model Announcement {
+  id        Int      @id @default(autoincrement())
+  courseId  Int      @map("course_id") // Ref: course-service courses.id
+  title     String
+  body      String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([courseId])
+  @@map("announcements")
+}
+
+model LiveSession {
+  id                Int      @id @default(autoincrement())
+  courseId          Int      @map("course_id") // Ref: course-service courses.id
+  provider          String   @default("manual") @db.VarChar(24)
+  title             String
+  description       String?  @db.Text
+  joinUrl           String   @map("join_url") @db.VarChar(2000)
+  externalMeetingId String?  @map("external_meeting_id") @db.VarChar(160)
+  hostUrl           String?  @map("host_url") @db.VarChar(2000)
+  passcode          String?  @db.VarChar(60)
+  replayUrl         String?  @map("replay_url") @db.VarChar(2000)
+  startsAt          DateTime @map("starts_at")
+  durationMinutes   Int      @default(60) @map("duration_minutes")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@index([courseId, startsAt])
+  @@map("live_sessions")
+}
+
+model Wishlist {
+  userId   Int @map("user_id") // Ref: auth-service users.id
+  courseId Int @map("course_id") // Ref: course-service courses.id
+
+  @@id([userId, courseId])
+  @@index([courseId])
+  @@map("wishlists")
+}
+
+model Review {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id") // Ref: auth-service users.id
+  courseId  Int      @map("course_id") // Ref: course-service courses.id
+  rating    Int      @db.SmallInt
+  body      String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, courseId])
+  @@index([courseId])
+  @@map("reviews")
+}
+
+model Discussion {
+  id        Int      @id @default(autoincrement())
+  courseId  Int      @map("course_id") // Ref: course-service courses.id
+  lessonId  Int?     @map("lesson_id") // Ref: course-service lessons.id
+  userId    Int      @map("user_id") // Ref: auth-service users.id
+  parentId  Int?     @map("parent_id")
+  body      String   @db.Text
+  resolved  Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  parent  Discussion?  @relation("DiscussionThread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Discussion[] @relation("DiscussionThread")
+
+  @@index([courseId, parentId, createdAt], map: "discussion_course_idx")
+  @@index([courseId, lessonId, parentId, createdAt], map: "discussion_lesson_idx")
+  @@index([userId])
+  @@map("discussions")
+}

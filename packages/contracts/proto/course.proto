@@ -1,0 +1,273 @@
+syntax = "proto3";
+
+package lms.course.v1;
+
+service CourseService {
+  rpc Health (HealthRequest) returns (HealthResponse);
+
+  // Public storefront catalog & preview
+  rpc ListPublicCatalog (CatalogQueryRequest) returns (JsonPayload);
+  rpc GetPublicCourseBySlug (SlugRequest) returns (JsonPayload);
+  rpc GetPublicLessonPreview (LessonPreviewRequest) returns (JsonPayload);
+  rpc GetCoursesByIds (CourseIdsRequest) returns (JsonPayload);
+  rpc GetInternalCourseCurriculum (IdRequest) returns (JsonPayload);
+  rpc GetInternalCourseBySlug (SlugRequest) returns (JsonPayload);
+  rpc GetManagedCourseIds (ActorRequest) returns (JsonPayload);
+
+  // Taxonomy (categories & tags)
+  rpc ListTaxonomy (TaxonomyTypeRequest) returns (JsonPayload);
+  rpc CreateTaxonomy (CreateTaxonomyRequest) returns (JsonPayload);
+  rpc UpdateTaxonomy (UpdateTaxonomyRequest) returns (JsonPayload);
+  rpc DeleteTaxonomy (DeleteTaxonomyRequest) returns (MessageResponse);
+
+  // Admin / Instructor Courses CRUD & transfer
+  rpc ListAdminCourses (AdminCoursesQueryRequest) returns (JsonPayload);
+  rpc GetAdminCourse (ScopedIdRequest) returns (JsonPayload);
+  rpc CreateCourse (ScopedPayloadRequest) returns (JsonPayload);
+  rpc UpdateCourse (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc DeleteCourse (ScopedIdRequest) returns (MessageResponse);
+  rpc DuplicateCourse (ScopedIdRequest) returns (JsonPayload);
+  rpc ExportCourse (ScopedIdRequest) returns (JsonPayload);
+  rpc ImportCourse (ScopedPayloadRequest) returns (JsonPayload);
+
+  // Curriculum builder (sections, course lessons, attach standalone, course quizzes)
+  rpc CreateSection (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc UpdateSection (ScopedCourseChildPayloadRequest) returns (JsonPayload);
+  rpc DeleteSection (ScopedCourseChildRequest) returns (MessageResponse);
+  rpc CreateCourseLesson (ScopedSectionPayloadRequest) returns (JsonPayload);
+  rpc UpdateCourseLesson (ScopedSectionChildPayloadRequest) returns (JsonPayload);
+  rpc DeleteCourseLesson (ScopedSectionChildRequest) returns (MessageResponse);
+  rpc AttachLessonToSection (AttachLessonRequest) returns (JsonPayload);
+  rpc CreateCourseQuiz (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc UpdateCourseQuiz (ScopedCourseChildPayloadRequest) returns (JsonPayload);
+  rpc DeleteCourseQuiz (ScopedCourseChildRequest) returns (MessageResponse);
+  rpc AttachQuizToCourse (AttachQuizRequest) returns (JsonPayload);
+
+  // Standalone Lesson Library
+  rpc ListLessons (LibraryQueryRequest) returns (JsonPayload);
+  rpc GetLesson (ScopedIdRequest) returns (JsonPayload);
+  rpc CreateStandaloneLesson (ScopedPayloadRequest) returns (JsonPayload);
+  rpc UpdateStandaloneLesson (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc DeleteStandaloneLesson (ScopedIdRequest) returns (MessageResponse);
+
+  // Standalone Quiz Library
+  rpc ListQuizzes (LibraryQueryRequest) returns (JsonPayload);
+  rpc GetQuiz (ScopedIdRequest) returns (JsonPayload);
+  rpc CreateStandaloneQuiz (ScopedPayloadRequest) returns (JsonPayload);
+  rpc UpdateStandaloneQuiz (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc DeleteStandaloneQuiz (ScopedIdRequest) returns (MessageResponse);
+
+  // Question Bank
+  rpc ListQuestions (QuestionQueryRequest) returns (JsonPayload);
+  rpc GetQuestion (ScopedIdRequest) returns (JsonPayload);
+  rpc CreateQuestion (ScopedPayloadRequest) returns (JsonPayload);
+  rpc UpdateQuestion (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc DeleteQuestion (ScopedIdRequest) returns (MessageResponse);
+
+  // Reusable Content Bank
+  rpc ListCollections (ActorRequest) returns (JsonPayload);
+  rpc CreateCollection (ScopedPayloadRequest) returns (JsonPayload);
+  rpc UpdateCollection (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc DeleteCollection (ScopedIdRequest) returns (MessageResponse);
+  rpc AddCollectionItem (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc RemoveCollectionItem (ScopedCourseChildRequest) returns (MessageResponse);
+  rpc DeployCollection (ScopedIdPayloadRequest) returns (JsonPayload);
+
+  // Media Assets metadata (binary stream handled at API Gateway edge / storage adapter)
+  rpc ListMediaAssets (MediaQueryRequest) returns (JsonPayload);
+  rpc GetMediaAsset (IdRequest) returns (JsonPayload);
+  rpc RegisterMediaAsset (ScopedPayloadRequest) returns (JsonPayload);
+  rpc UpdateMediaAsset (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc DeleteMediaAsset (ScopedIdRequest) returns (JsonPayload);
+
+  // AI Studio (outline, lesson, quiz generation & direct save)
+  rpc GetAiStudioStatus (EmptyRequest) returns (JsonPayload);
+  rpc GenerateOutline (ScopedPayloadRequest) returns (JsonPayload);
+  rpc CreateCourseFromOutline (ScopedPayloadRequest) returns (JsonPayload);
+  rpc GenerateLesson (ScopedPayloadRequest) returns (JsonPayload);
+  rpc SaveGeneratedLesson (ScopedPayloadRequest) returns (JsonPayload);
+  rpc GenerateQuiz (ScopedPayloadRequest) returns (JsonPayload);
+  rpc SaveGeneratedQuiz (ScopedPayloadRequest) returns (JsonPayload);
+}
+
+message EmptyRequest {}
+message HealthRequest {}
+
+message HealthResponse {
+  string service = 1;
+  string status = 2;
+  string database = 3;
+  string redis = 4;
+  string rabbitmq = 5;
+  string timestamp = 6;
+}
+
+message MessageResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// Carries nullable & nested JSON structures without proto3 default-value ambiguity.
+message JsonPayload {
+  string json = 1;
+}
+
+message ActorContext {
+  int32 user_id = 1;
+  bool can_manage_all = 2;
+}
+
+message ActorRequest {
+  ActorContext actor = 1;
+}
+
+message IdRequest {
+  int32 id = 1;
+}
+
+message SlugRequest {
+  string slug = 1;
+}
+
+message LessonPreviewRequest {
+  string slug = 1;
+  int32 lesson_id = 2;
+}
+
+message CourseIdsRequest {
+  repeated int32 ids = 1;
+}
+
+message CatalogQueryRequest {
+  int32 page = 1;
+  int32 limit = 2;
+  string search = 3;
+  string category = 4;
+  string tag = 5;
+  string level = 6;
+  string price = 7; // all | free | paid
+  bool featured_only = 8;
+  string sort = 9; // newest | price_asc | price_desc | title
+}
+
+message TaxonomyTypeRequest {
+  string type = 1; // categories | tags
+}
+
+message CreateTaxonomyRequest {
+  string type = 1;
+  string name = 2;
+  string slug = 3;
+}
+
+message UpdateTaxonomyRequest {
+  string type = 1;
+  int32 id = 2;
+  string name = 3;
+  string slug = 4;
+}
+
+message DeleteTaxonomyRequest {
+  string type = 1;
+  int32 id = 2;
+}
+
+message AdminCoursesQueryRequest {
+  ActorContext actor = 1;
+  int32 page = 2;
+  int32 limit = 3;
+  string search = 4;
+  string status = 5; // all | draft | published | archived
+  string level = 6;
+}
+
+message ScopedIdRequest {
+  ActorContext actor = 1;
+  int32 id = 2;
+}
+
+message ScopedPayloadRequest {
+  ActorContext actor = 1;
+  string json = 2;
+}
+
+message ScopedIdPayloadRequest {
+  ActorContext actor = 1;
+  int32 id = 2;
+  string json = 3;
+}
+
+message ScopedCourseChildRequest {
+  ActorContext actor = 1;
+  int32 parent_id = 2;
+  int32 child_id = 3;
+}
+
+message ScopedCourseChildPayloadRequest {
+  ActorContext actor = 1;
+  int32 parent_id = 2;
+  int32 child_id = 3;
+  string json = 4;
+}
+
+message ScopedSectionPayloadRequest {
+  ActorContext actor = 1;
+  int32 course_id = 2;
+  int32 section_id = 3;
+  string json = 4;
+}
+
+message ScopedSectionChildRequest {
+  ActorContext actor = 1;
+  int32 course_id = 2;
+  int32 section_id = 3;
+  int32 lesson_id = 4;
+}
+
+message ScopedSectionChildPayloadRequest {
+  ActorContext actor = 1;
+  int32 course_id = 2;
+  int32 section_id = 3;
+  int32 lesson_id = 4;
+  string json = 5;
+}
+
+message AttachLessonRequest {
+  ActorContext actor = 1;
+  int32 course_id = 2;
+  int32 section_id = 3;
+  int32 lesson_id = 4;
+}
+
+message AttachQuizRequest {
+  ActorContext actor = 1;
+  int32 course_id = 2;
+  int32 quiz_id = 3;
+}
+
+message LibraryQueryRequest {
+  ActorContext actor = 1;
+  int32 page = 2;
+  int32 limit = 3;
+  string search = 4;
+  string status = 5; // all | draft | published
+  string scope = 6; // all | standalone | assigned
+}
+
+message QuestionQueryRequest {
+  ActorContext actor = 1;
+  int32 page = 2;
+  int32 limit = 3;
+  string search = 4;
+  string type = 5; // all | single | multiple | boolean | fill_blanks | essay
+}
+
+message MediaQueryRequest {
+  ActorContext actor = 1;
+  int32 page = 2;
+  int32 limit = 3;
+  string search = 4;
+  int32 course_id = 5;
+  int32 lesson_id = 6;
+  string kind = 7;
+}

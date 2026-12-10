@@ -1,0 +1,194 @@
+syntax = "proto3";
+
+package lms.learning.v1;
+
+service LearningService {
+  rpc Health (HealthRequest) returns (HealthResponse);
+
+  // Enrollments, lesson player, progress & certificates
+  rpc EnrollCourse (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc GetMyLearning (ActorRequest) returns (JsonPayload);
+  rpc GetEnrollmentStatus (ScopedIdRequest) returns (JsonPayload);
+  rpc GetCoursePlayer (PlayerLessonRequest) returns (JsonPayload);
+  rpc CompleteLesson (PlayerLessonPayloadRequest) returns (JsonPayload);
+  rpc TrackVideoProgress (PlayerLessonPayloadRequest) returns (JsonPayload);
+  rpc FinishCourse (ScopedIdRequest) returns (JsonPayload);
+  rpc RetakeCourse (ScopedIdRequest) returns (JsonPayload);
+  rpc GetCertificateByCode (CodeRequest) returns (JsonPayload);
+
+  // Quiz attempts (instant check, auto-grading & manual essay review queue)
+  rpc StartQuizAttempt (CourseChildRequest) returns (JsonPayload);
+  rpc GetQuizAttempt (ScopedIdRequest) returns (JsonPayload);
+  rpc CheckQuizQuestion (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc SubmitQuizAttempt (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc ListQuizGradingQueue (GradingQueueRequest) returns (JsonPayload);
+  rpc GradeQuizAttempt (ScopedIdPayloadRequest) returns (JsonPayload);
+
+  // Assignments & multi-file submissions
+  rpc ListCourseAssignments (ScopedIdRequest) returns (JsonPayload);
+  rpc CreateAssignment (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc UpdateAssignment (CourseChildPayloadRequest) returns (JsonPayload);
+  rpc DeleteAssignment (CourseChildRequest) returns (MessageResponse);
+  rpc SubmitAssignment (CourseChildPayloadRequest) returns (JsonPayload);
+  rpc GetAssignmentReference (CourseChildRequest) returns (JsonPayload);
+  rpc GetSubmissionFile (ScopedIdRequest) returns (JsonPayload);
+  rpc DeleteSubmissionFile (ScopedIdRequest) returns (JsonPayload);
+  rpc ListAdminSubmissions (GradingQueueRequest) returns (JsonPayload);
+  rpc GradeSubmission (ScopedIdPayloadRequest) returns (JsonPayload);
+
+  // Weighted Gradebook & config
+  rpc GetMyGradebook (ActorRequest) returns (JsonPayload);
+  rpc GetAdminGradebook (AdminGradebookRequest) returns (JsonPayload);
+  rpc GetGradebookConfig (EmptyRequest) returns (JsonPayload);
+  rpc UpdateGradebookConfig (ScopedPayloadRequest) returns (JsonPayload);
+
+  // Live sessions & calendar events (.ics generated at edge/service)
+  rpc ListCourseLiveSessions (ScopedIdRequest) returns (JsonPayload);
+  rpc CreateLiveSession (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc UpdateLiveSession (CourseChildPayloadRequest) returns (JsonPayload);
+  rpc DeleteLiveSession (CourseChildRequest) returns (MessageResponse);
+  rpc GetMyCalendar (CalendarRequest) returns (JsonPayload);
+
+  // Course announcements
+  rpc ListCourseAnnouncements (IdRequest) returns (JsonPayload);
+  rpc CreateAnnouncement (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc UpdateAnnouncement (CourseChildPayloadRequest) returns (JsonPayload);
+  rpc DeleteAnnouncement (CourseChildRequest) returns (MessageResponse);
+
+  // Community (wishlist, reviews & threaded discussions)
+  rpc GetMyWishlist (ActorRequest) returns (JsonPayload);
+  rpc ToggleWishlist (ScopedIdRequest) returns (JsonPayload);
+  rpc GetCourseCommunity (CommunityQueryRequest) returns (JsonPayload);
+  rpc UpsertReview (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc DeleteReview (CourseChildRequest) returns (MessageResponse);
+  rpc CreateDiscussion (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc UpdateDiscussion (CourseChildPayloadRequest) returns (JsonPayload);
+  rpc DeleteDiscussion (CourseChildRequest) returns (MessageResponse);
+
+  // Admin students & enrollments management
+  rpc ListAdminEnrollments (AdminEnrollmentsRequest) returns (JsonPayload);
+  rpc AdminGrantEnrollment (ScopedPayloadRequest) returns (JsonPayload);
+  rpc AdminBulkEnroll (ScopedPayloadRequest) returns (JsonPayload);
+  rpc AdminUpdateEnrollment (ScopedIdPayloadRequest) returns (JsonPayload);
+
+  // Internal service-to-service enrollment sync & completion checks (used by commerce-service)
+  rpc InternalProvisionEnrollments (JsonPayload) returns (JsonPayload);
+  rpc InternalRevokeEnrollments (JsonPayload) returns (MessageResponse);
+  rpc InternalGetUserCourseStates (JsonPayload) returns (JsonPayload);
+  rpc InternalGetAnalytics (JsonPayload) returns (JsonPayload);
+  rpc InternalGetPendingReminders (EmptyRequest) returns (JsonPayload);
+}
+
+message EmptyRequest {}
+message HealthRequest {}
+
+message HealthResponse {
+  string service = 1;
+  string status = 2;
+  string database = 3;
+  string redis = 4;
+  string rabbitmq = 5;
+  string timestamp = 6;
+}
+
+message MessageResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message JsonPayload {
+  string json = 1;
+}
+
+message ActorContext {
+  int32 user_id = 1;
+  bool can_manage_all = 2;
+}
+
+message ActorRequest {
+  ActorContext actor = 1;
+}
+
+message IdRequest {
+  int32 id = 1;
+}
+
+message CodeRequest {
+  string code = 1;
+}
+
+message ScopedIdRequest {
+  ActorContext actor = 1;
+  int32 id = 2;
+}
+
+message ScopedPayloadRequest {
+  ActorContext actor = 1;
+  string json = 2;
+}
+
+message ScopedIdPayloadRequest {
+  ActorContext actor = 1;
+  int32 id = 2;
+  string json = 3;
+}
+
+message CourseChildRequest {
+  ActorContext actor = 1;
+  int32 course_id = 2;
+  int32 child_id = 3;
+}
+
+message CourseChildPayloadRequest {
+  ActorContext actor = 1;
+  int32 course_id = 2;
+  int32 child_id = 3;
+  string json = 4;
+}
+
+message PlayerLessonRequest {
+  ActorContext actor = 1;
+  string course_slug = 2;
+  int32 lesson_id = 3;
+}
+
+message PlayerLessonPayloadRequest {
+  ActorContext actor = 1;
+  int32 course_id = 2;
+  int32 lesson_id = 3;
+  string json = 4;
+}
+
+message GradingQueueRequest {
+  ActorContext actor = 1;
+  int32 course_id = 2;
+  string status = 3; // all | pending | graded
+  int32 page = 4;
+  int32 limit = 5;
+}
+
+message AdminGradebookRequest {
+  ActorContext actor = 1;
+  int32 course_id = 2;
+  string search = 3;
+}
+
+message CalendarRequest {
+  ActorContext actor = 1;
+  string month = 2; // YYYY-MM optional
+}
+
+message CommunityQueryRequest {
+  int32 viewer_user_id = 1;
+  int32 course_id = 2;
+  int32 lesson_id = 3;
+}
+
+message AdminEnrollmentsRequest {
+  ActorContext actor = 1;
+  int32 course_id = 2;
+  string status = 3; // all | active | suspended | revoked | completed
+  string search = 4;
+  int32 page = 5;
+  int32 limit = 6;
+}

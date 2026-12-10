@@ -1,0 +1,251 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("COMMERCE_DATABASE_URL")
+}
+
+model CartItem {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id") // Ref: auth-service users.id
+  courseId  Int      @map("course_id") // Ref: course-service courses.id
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, courseId])
+  @@map("cart_items")
+}
+
+model Coupon {
+  id         Int       @id @default(autoincrement())
+  code       String    @unique @db.VarChar(30)
+  courseId   Int?      @map("course_id") // Ref: course-service courses.id
+  type       String    @db.VarChar(10) // percent | fixed
+  value      Int
+  usageLimit Int?      @map("usage_limit")
+  expiresAt  DateTime? @map("expires_at")
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  deletedAt  DateTime? @map("deleted_at")
+
+  orders Order[]
+
+  @@map("coupons")
+}
+
+model CourseBundle {
+  id                 Int       @id @default(autoincrement())
+  title              String
+  slug               String    @unique
+  summary            String    @db.Text
+  description        String?   @db.Text
+  price              Int       @default(0)
+  status             String    @default("draft") @db.VarChar(20)
+  evergreen          Boolean   @default(true)
+  accessDays         Int?      @map("access_days")
+  certificateEnabled Boolean   @default(true) @map("certificate_enabled")
+  featured           Boolean   @default(false)
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+  deletedAt          DateTime? @map("deleted_at")
+
+  courses     CourseBundleCourse[]
+  enrollments BundleEnrollment[]
+  orders      Order[]
+
+  @@index([status])
+  @@map("course_bundles")
+}
+
+model CourseBundleCourse {
+  bundleId Int @map("bundle_id")
+  courseId Int @map("course_id") // Ref: course-service courses.id
+  position Int @default(0) @db.SmallInt
+
+  bundle CourseBundle @relation(fields: [bundleId], references: [id], onDelete: Cascade)
+
+  @@id([bundleId, courseId])
+  @@map("course_bundle_course")
+}
+
+model BundleEnrollment {
+  id              Int       @id @default(autoincrement())
+  userId          Int       @map("user_id") // Ref: auth-service users.id
+  bundleId        Int       @map("bundle_id")
+  status          String    @default("active") @db.VarChar(20)
+  expiresAt       DateTime? @map("expires_at")
+  completedAt     DateTime? @map("completed_at")
+  certificateCode String?   @unique @map("certificate_code") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  bundle CourseBundle @relation(fields: [bundleId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, bundleId])
+  @@map("bundle_enrollments")
+}
+
+model Order {
+  id                Int       @id @default(autoincrement())
+  userId            Int       @map("user_id") // Ref: auth-service users.id
+  courseId          Int?      @map("course_id") // Ref: course-service courses.id
+  bundleId          Int?      @map("bundle_id")
+  couponId          Int?      @map("coupon_id")
+  invoiceNumber     String?   @unique @map("invoice_number") @db.VarChar(40)
+  subtotalAmount    Int?      @map("subtotal_amount")
+  discountAmount    Int       @default(0) @map("discount_amount")
+  taxRate           Int       @default(0) @map("tax_rate") @db.SmallInt
+  taxAmount         Int       @default(0) @map("tax_amount")
+  amount            Int
+  currency          String    @default("INR") @db.VarChar(3)
+  status            String    @default("pending")
+  gateway           String    @default("manual") @db.VarChar(20)
+  reference         String?
+  repurchaseAction  String?   @map("repurchase_action") @db.VarChar(12)
+  providerOrderId   String?   @unique @map("provider_order_id")
+  providerPaymentId String?   @unique @map("provider_payment_id")
+  providerRefundId  String?   @unique @map("provider_refund_id")
+  refundStatus      String?   @map("refund_status") @db.VarChar(20)
+  paidAt            DateTime? @map("paid_at")
+  refundedAt        DateTime? @map("refunded_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  coupon   Coupon?             @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  bundle   CourseBundle?       @relation(fields: [bundleId], references: [id], onDelete: SetNull)
+  items    OrderItem[]
+  earnings InstructorEarning[]
+
+  @@index([userId])
+  @@index([status, createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id             Int      @id @default(autoincrement())
+  orderId        Int      @map("order_id")
+  courseId       Int      @map("course_id") // Ref: course-service courses.id
+  unitPrice      Int      @map("unit_price")
+  discountAmount Int      @default(0) @map("discount_amount")
+  taxAmount      Int      @default(0) @map("tax_amount")
+  totalAmount    Int      @map("total_amount")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, courseId])
+  @@map("order_items")
+}
+
+model PaymentWebhook {
+  id          Int       @id @default(autoincrement())
+  eventId     String    @unique @map("event_id")
+  event       String
+  payloadHash String    @map("payload_hash") @db.VarChar(64)
+  processedAt DateTime? @map("processed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@map("payment_webhooks")
+}
+
+model MembershipPlan {
+  id                 Int       @id @default(autoincrement())
+  name               String
+  slug               String    @unique
+  description        String?   @db.Text
+  scope              String    @default("all") @db.VarChar(20)
+  categoryId         Int?      @map("category_id") // Ref: course-service categories.id
+  interval           String    @default("monthly") @db.VarChar(20)
+  price              Int       @default(0)
+  enrollmentFee      Int       @default(0) @map("enrollment_fee")
+  trialDays          Int       @default(0) @map("trial_days") @db.SmallInt
+  certificateEnabled Boolean   @default(true) @map("certificate_enabled")
+  razorpayPlanId     String?   @map("razorpay_plan_id") @db.VarChar(100)
+  active             Boolean   @default(true)
+  featured           Boolean   @default(false)
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+  deletedAt          DateTime? @map("deleted_at")
+
+  courses       MembershipPlanCourse[]
+  subscriptions UserSubscription[]
+
+  @@index([active])
+  @@map("membership_plans")
+}
+
+model MembershipPlanCourse {
+  planId   Int @map("plan_id")
+  courseId Int @map("course_id") // Ref: course-service courses.id
+
+  plan MembershipPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@id([planId, courseId])
+  @@map("membership_plan_course")
+}
+
+model UserSubscription {
+  id                     Int       @id @default(autoincrement())
+  userId                 Int       @map("user_id") // Ref: auth-service users.id
+  planId                 Int       @map("plan_id")
+  status                 String    @default("pending") @db.VarChar(20)
+  gateway                String    @default("manual") @db.VarChar(20)
+  providerSubscriptionId String?   @unique @map("provider_subscription_id") @db.VarChar(120)
+  providerShortUrl       String?   @map("provider_short_url") @db.VarChar(500)
+  trialEndsAt            DateTime? @map("trial_ends_at")
+  currentPeriodStart     DateTime? @map("current_period_start")
+  currentPeriodEnd       DateTime? @map("current_period_end")
+  cancelledAt            DateTime? @map("cancelled_at")
+  createdAt              DateTime  @default(now()) @map("created_at")
+  updatedAt              DateTime  @updatedAt @map("updated_at")
+
+  plan MembershipPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([userId, status])
+  @@index([currentPeriodEnd])
+  @@map("user_subscriptions")
+}
+
+model InstructorEarning {
+  id               Int      @id @default(autoincrement())
+  instructorId     Int      @map("instructor_id") // Ref: auth-service users.id
+  orderId          Int      @map("order_id")
+  courseId         Int      @map("course_id") // Ref: course-service courses.id
+  grossAmount      Int      @map("gross_amount")
+  commissionRate   Int      @map("commission_rate") @db.SmallInt
+  instructorAmount Int      @map("instructor_amount")
+  platformFee      Int      @map("platform_fee")
+  status           String   @default("available") @db.VarChar(20)
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, courseId, instructorId], map: "instructor_earning_unique")
+  @@index([instructorId, status])
+  @@map("instructor_earnings")
+}
+
+model InstructorPayout {
+  id             Int       @id @default(autoincrement())
+  instructorId   Int       @map("instructor_id") // Ref: auth-service users.id
+  amount         Int
+  method         String    @default("bank_transfer") @db.VarChar(30)
+  accountDetails String    @map("account_details") @db.Text
+  status         String    @default("pending") @db.VarChar(20)
+  reference      String?
+  adminNotes     String?   @map("admin_notes") @db.Text
+  processedBy    Int?      @map("processed_by") // Ref: auth-service users.id
+  processedAt    DateTime? @map("processed_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@index([instructorId, status])
+  @@map("instructor_payouts")
+}

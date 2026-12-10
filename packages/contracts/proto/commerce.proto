@@ -1,0 +1,150 @@
+syntax = "proto3";
+
+package lms.commerce.v1;
+
+service CommerceService {
+  rpc Health (HealthRequest) returns (HealthResponse);
+
+  // Commerce config (GST, Razorpay readiness, commission defaults)
+  rpc GetCommerceConfig (EmptyRequest) returns (JsonPayload);
+  rpc UpdateCommerceConfig (ScopedPayloadRequest) returns (JsonPayload);
+
+  // Cart & coupon preview
+  rpc GetCart (ActorCouponRequest) returns (JsonPayload);
+  rpc AddToCart (ScopedIdRequest) returns (JsonPayload);
+  rpc RemoveFromCart (ScopedIdRequest) returns (JsonPayload);
+  rpc ClearCart (ActorRequest) returns (MessageResponse);
+  rpc PreviewCoupon (ScopedPayloadRequest) returns (JsonPayload);
+
+  // Checkout, orders, GST invoices & Razorpay payments
+  rpc CreateCourseOrder (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc CheckoutCart (ScopedPayloadRequest) returns (JsonPayload);
+  rpc CreateBundleOrder (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc ListMyOrders (ActorRequest) returns (JsonPayload);
+  rpc GetOrderDetail (ScopedIdRequest) returns (JsonPayload);
+  rpc PrepareRazorpayOrder (ScopedIdRequest) returns (JsonPayload);
+  rpc ConfirmRazorpayPayment (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc ProcessRazorpayWebhook (WebhookRequest) returns (JsonPayload);
+
+  // Admin orders & refunds
+  rpc ListAdminOrders (AdminListRequest) returns (JsonPayload);
+  rpc AdminSettleOrder (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc AdminRefundOrder (ScopedIdRequest) returns (JsonPayload);
+
+  // Admin coupons
+  rpc ListAdminCoupons (AdminListRequest) returns (JsonPayload);
+  rpc CreateCoupon (ScopedPayloadRequest) returns (JsonPayload);
+  rpc UpdateCoupon (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc DeleteCoupon (ScopedIdRequest) returns (MessageResponse);
+
+  // Public & admin course bundles + bundle certificates
+  rpc ListPublicBundles (OptionalViewerRequest) returns (JsonPayload);
+  rpc GetPublicBundle (SlugViewerRequest) returns (JsonPayload);
+  rpc GetMyBundles (ActorRequest) returns (JsonPayload);
+  rpc GetBundleCertificate (CodeRequest) returns (JsonPayload);
+  rpc ListAdminBundles (AdminListRequest) returns (JsonPayload);
+  rpc CreateBundle (ScopedPayloadRequest) returns (JsonPayload);
+  rpc UpdateBundle (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc DeleteBundle (ScopedIdRequest) returns (MessageResponse);
+  rpc SyncEvergreenBundle (ScopedIdRequest) returns (JsonPayload);
+
+  // Public & admin membership plans + user subscriptions
+  rpc ListPublicPlans (OptionalViewerRequest) returns (JsonPayload);
+  rpc GetMySubscriptions (ActorRequest) returns (JsonPayload);
+  rpc SubscribePlan (ScopedIdRequest) returns (JsonPayload);
+  rpc CancelSubscription (ScopedIdRequest) returns (JsonPayload);
+  rpc EnrollViaMembership (ScopedIdRequest) returns (JsonPayload);
+  rpc ListAdminPlans (EmptyRequest) returns (JsonPayload);
+  rpc CreatePlan (ScopedPayloadRequest) returns (JsonPayload);
+  rpc UpdatePlan (ScopedIdPayloadRequest) returns (JsonPayload);
+  rpc DeletePlan (ScopedIdRequest) returns (MessageResponse);
+  rpc ListAdminSubscriptions (AdminListRequest) returns (JsonPayload);
+  rpc AdminUpdateSubscription (ScopedIdPayloadRequest) returns (JsonPayload);
+
+  // Instructor earnings & payouts
+  rpc GetEarningsDashboard (AdminListRequest) returns (JsonPayload);
+  rpc RequestPayout (ScopedPayloadRequest) returns (JsonPayload);
+  rpc ProcessPayout (ScopedIdPayloadRequest) returns (JsonPayload);
+
+  // Internal analytics aggregation (used by engagement-service)
+  rpc InternalGetRevenueAnalytics (JsonPayload) returns (JsonPayload);
+}
+
+message EmptyRequest {}
+message HealthRequest {}
+
+message HealthResponse {
+  string service = 1;
+  string status = 2;
+  string database = 3;
+  string redis = 4;
+  string rabbitmq = 5;
+  string timestamp = 6;
+}
+
+message MessageResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message JsonPayload {
+  string json = 1;
+}
+
+message ActorContext {
+  int32 user_id = 1;
+  bool can_manage_all = 2;
+}
+
+message ActorRequest {
+  ActorContext actor = 1;
+}
+
+message ActorCouponRequest {
+  ActorContext actor = 1;
+  string coupon_code = 2;
+}
+
+message OptionalViewerRequest {
+  int32 viewer_user_id = 1;
+  string search = 2;
+}
+
+message SlugViewerRequest {
+  int32 viewer_user_id = 1;
+  string slug = 2;
+}
+
+message CodeRequest {
+  string code = 1;
+}
+
+message ScopedIdRequest {
+  ActorContext actor = 1;
+  int32 id = 2;
+}
+
+message ScopedPayloadRequest {
+  ActorContext actor = 1;
+  string json = 2;
+}
+
+message ScopedIdPayloadRequest {
+  ActorContext actor = 1;
+  int32 id = 2;
+  string json = 3;
+}
+
+message AdminListRequest {
+  ActorContext actor = 1;
+  string status = 2;
+  string search = 3;
+  int32 page = 4;
+  int32 limit = 5;
+}
+
+message WebhookRequest {
+  string raw_body = 1;
+  string signature = 2;
+  string event_id = 3;
+}

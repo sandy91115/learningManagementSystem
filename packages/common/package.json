@@ -1,0 +1,21 @@
+{
+  "name": "@lokshala/common",
+  "version": "1.0.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.13.3",
+    "@lokshala/contracts": "workspace:*",
+    "amqplib": "^0.10.7",
+    "ioredis": "^5.6.1"
+  },
+  "devDependencies": {
+    "@types/amqplib": "^0.10.7",
+    "@types/node": "^22.15.0",
+    "typescript": "^5.9.3"
+  }
+}
